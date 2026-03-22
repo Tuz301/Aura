@@ -1,0 +1,47 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&display=swap');
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-aura-bg: #0e0f0f;
+  --color-aura-sage: #8DB87A;
+  --color-aura-gold: #E8C97A;
+  --color-aura-rose: #E87A7A;
+  --color-aura-purple: #A87AE8;
+  --color-aura-inactive: #6B7280;
+  --color-aura-surface: rgba(255, 250, 240, 0.07);
+  --color-aura-surface-light: rgba(255, 250, 240, 0.12);
+}
+
+body {
+  background-color: var(--color-aura-bg);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.glass {
+  background: var(--color-aura-surface);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.glass-active {
+  background: var(--color-aura-surface-light);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-aura-inactive);
+  border-radius: 10px;
+}
+

@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user biometric averages, settings, and profile info.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "bioScore": { "type": "number" },
+        "hrvAvg": { "type": "number" },
+        "sleepAvg": { "type": "number" },
+        "savedTotal": { "type": "number" },
+        "safeMode": { "type": "boolean" },
+        "spendingGates": {
+          "type": "object",
+          "properties": {
+            "Food Delivery": { "type": "boolean" },
+            "Shopping": { "type": "boolean" },
+            "Groceries": { "type": "boolean" },
+            "Gas": { "type": "boolean" }
+          }
+        },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "JPY", "CAD", "AUD"] },
+        "region": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial transaction linked to a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner UID" },
+        "merchant": { "type": "string" },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "status": { "type": "string", "enum": ["allowed", "blocked", "earned"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "merchant", "amount", "status", "timestamp"]
+    },
+    "BiometricLog": {
+      "title": "Biometric Log",
+      "description": "Daily biometric readings for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "hrv": { "type": "number" },
+        "sleepMinutes": { "type": "number" },
+        "stressLevel": { "type": "string", "enum": ["CALM", "MODERATE", "HIGH"] },
+        "date": { "type": "string", "format": "date" }
+      },
+      "required": ["uid", "date"]
+    },
+    "SavingsGoal": {
+      "title": "Savings Goal",
+      "description": "A specific financial target for the user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "category": { "type": "string", "enum": ["Emergency", "Travel", "Education", "Investment", "Other"] },
+        "deadline": { "type": "string", "format": "date" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "targetAmount", "currentAmount"]
+    },
+    "AutoSaveRule": {
+      "title": "Auto-Save Rule",
+      "description": "Configuration for automated savings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "type": { "type": "string", "enum": ["roundup", "recurring"] },
+        "amount": { "type": "number", "description": "Fixed amount for recurring or multiplier for roundup" },
+        "frequency": { "type": "string", "enum": ["daily", "weekly", "monthly", "per_transaction"] },
+        "active": { "type": "boolean" },
+        "targetGoalId": { "type": "string", "description": "ID of the SavingsGoal to deposit into" }
+      },
+      "required": ["uid", "type", "active"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile document"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Global transactions collection (filtered by uid)"
+    },
+    "/biometrics/{logId}": {
+      "schema": "BiometricLog",
+      "description": "Daily biometric logs"
+    },
+    "/savingsGoals/{goalId}": {
+      "schema": "SavingsGoal",
+      "description": "User savings goals"
+    },
+    "/autoSaveRules/{ruleId}": {
+      "schema": "AutoSaveRule",
+      "description": "User automation rules"
+    }
+  }
+}

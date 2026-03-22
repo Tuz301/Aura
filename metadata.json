@@ -1,0 +1,5 @@
+{
+  "name": "Aura: Bio-Financial Co-Pilot",
+  "description": "A wellness app that bridges health metrics (HRV, sleep) with financial behavior to avoid stress-triggered overspending.",
+  "requestFramePermissions": []
+}
