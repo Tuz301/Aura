@@ -4,60 +4,10 @@ import {
   User as FirebaseUser,
   signOut
 } from 'firebase/auth';
-import { doc, onSnapshot, getDocFromServer, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { useState, useEffect } from 'react';
+import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { useState, useEffect, useCallback } from 'react';
 import { logger } from '../services/logger';
-
-export enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
-}
-
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId: string | undefined;
-    email: string | null | undefined;
-    emailVerified: boolean | undefined;
-    isAnonymous: boolean | undefined;
-    tenantId: string | null | undefined;
-    providerInfo: {
-      providerId: string;
-      displayName: string | null;
-      email: string | null;
-      photoUrl: string | null;
-    }[];
-  }
-}
-
-export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo: auth.currentUser?.providerData.map(provider => ({
-        providerId: provider.providerId,
-        displayName: provider.displayName,
-        email: provider.email,
-        photoUrl: provider.photoURL
-      })) || []
-    },
-    operationType,
-    path
-  }
-  logger.error(`Firestore Error: ${operationType} on ${path}`, errInfo);
-  throw new Error(JSON.stringify(errInfo));
-}
+import { handleFirestoreError, OperationType, testFirestoreConnection } from '../utils/firestore';
 
 export const useAuth = () => {
   const [user, setUser] = useState<FirebaseUser | null>(null);
@@ -71,34 +21,7 @@ export const useAuth = () => {
       
       if (firebaseUser) {
         logger.info(`User logged in: ${firebaseUser.uid}`);
-        // Test connection
-        const testConnection = async () => {
-          try {
-            await getDocFromServer(doc(db, 'users', firebaseUser.uid));
-          } catch (error) {
-            if(error instanceof Error && error.message.includes('the client is offline')) {
-              logger.error("Please check your Firebase configuration.");
-            }
-          }
-        };
-        testConnection();
-
-        // Listen to profile
-        const profileUnsubscribe = onSnapshot(doc(db, 'users', firebaseUser.uid), (snapshot) => {
-          if (snapshot.exists()) {
-            const data = snapshot.data();
-            // Check for soft delete
-            if (data.deletedAt) {
-              logger.warn(`User ${firebaseUser.uid} is soft-deleted, logging out.`);
-              signOut(auth);
-              return;
-            }
-            setProfile(data);
-          }
-        }, (error) => {
-          handleFirestoreError(error, OperationType.GET, `users/${firebaseUser.uid}`);
-        });
-        return () => profileUnsubscribe();
+        testFirestoreConnection(firebaseUser.uid);
       } else {
         setProfile(null);
       }
@@ -107,7 +30,29 @@ export const useAuth = () => {
     return () => unsubscribe();
   }, []);
 
-  const updateProfileField = async (field: string, value: any) => {
+  useEffect(() => {
+    if (!user) return;
+
+    // Listen to profile
+    const profileUnsubscribe = onSnapshot(doc(db, 'users', user.uid), (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.data();
+        // Check for soft delete
+        if (data.deletedAt) {
+          logger.warn(`User ${user.uid} is soft-deleted, logging out.`);
+          signOut(auth);
+          return;
+        }
+        setProfile(data);
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
+    });
+
+    return () => profileUnsubscribe();
+  }, [user]);
+
+  const updateProfileField = useCallback(async (field: string, value: any) => {
     if (!user) return;
     const path = `users/${user.uid}`;
     try {
@@ -119,9 +64,9 @@ export const useAuth = () => {
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
-  };
+  }, [user]);
 
-  const softDeleteUser = async () => {
+  const softDeleteUser = useCallback(async () => {
     if (!user) return;
     const path = `users/${user.uid}`;
     try {
@@ -133,9 +78,9 @@ export const useAuth = () => {
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
-  };
+  }, [user]);
 
-  const toggleSpendingGate = async (gate: string, value: boolean) => {
+  const toggleSpendingGate = useCallback(async (gate: string, value: boolean) => {
     if (!user) return;
     const path = `users/${user.uid}`;
     try {
@@ -147,7 +92,7 @@ export const useAuth = () => {
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
-  };
+  }, [user]);
 
   return { user, profile, loading, updateProfileField, softDeleteUser, toggleSpendingGate };
 };

@@ -2,6 +2,9 @@
 
 This document outlines the implementation of key production-ready features for the Aura app, based on the provided checklist.
 
+## Project Information
+- **Repository**: [https://github.com/Tuz301/aura-bio-financial-co-pilot](https://github.com/Tuz301/aura-bio-financial-co-pilot)
+
 ## Data Layer
 - **Transactions**: Atomic multi-step writes implemented in `useTransactions.ts` using Firestore `runTransaction`.
 - **Soft Deletes**: Implemented in `useAuth.ts` via `deletedAt` field.

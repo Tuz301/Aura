@@ -19,8 +19,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 import { metrics } from '../services/metricsService';
 import { logger } from '../services/logger';
 import { getCurrencySymbol } from '../utils/currency';
-
-type Tab = 'dashboard' | 'shield' | 'savings' | 'insights' | 'profile' | 'activity';
+import { Tab } from '../types';
 
 export const BioScoreRing = ({ score, size = 168 }: { score: number, size?: number }) => {
   const radius = (size - 20) / 2;
@@ -81,7 +80,6 @@ export const SystemStatus = ({ onClose }: { onClose: () => void }) => {
   const logs = logger.getLogs().slice(-20).reverse();
 
   const checkConnection = async () => {
-    setDbStatus('checking');
     setDbError(null);
     try {
       await getDocFromServer(doc(db, '_internal_', 'connection_test'));
@@ -95,7 +93,7 @@ export const SystemStatus = ({ onClose }: { onClose: () => void }) => {
   };
 
   useEffect(() => {
-    checkConnection();
+    setTimeout(() => checkConnection(), 0);
     const interval = setInterval(() => {
       setMetricsSummary(metrics.getMetricsSummary());
     }, 2000);
@@ -225,7 +223,10 @@ export const Dashboard = ({ onNavigate, profile, transactions, onLogBiometrics, 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return transactions
-      .filter(t => t.timestamp.toDate() >= today && t.status !== 'earned')
+      .filter(t => {
+        const date = t.timestamp?.toDate ? t.timestamp.toDate() : new Date(t.date || t.timestamp);
+        return date >= today && t.status !== 'earned';
+      })
       .reduce((sum, t) => sum + t.amount, 0);
   }, [transactions]);
 
@@ -239,7 +240,7 @@ export const Dashboard = ({ onNavigate, profile, transactions, onLogBiometrics, 
     const diffHours = Math.floor(diffMin / 60);
     if (diffHours < 24) return `${diffHours}h ago`;
     return date.toLocaleDateString();
-  }, [profile?.lastSync]);
+  }, [profile]);
 
   return (
     <div className="p-6 pb-24 space-y-8">

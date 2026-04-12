@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   collection, 
   query, 
@@ -9,11 +9,11 @@ import {
   updateDoc,
   deleteDoc,
   serverTimestamp,
-  increment,
-  runTransaction
+  increment
 } from 'firebase/firestore';
-import { db, auth } from '../firebase';
-import { handleFirestoreError, OperationType } from './useAuth';
+import { db } from '../firebase';
+import { useAuth } from './useAuth';
+import { handleFirestoreError, OperationType } from '../utils/firestore';
 import { logger } from '../services/logger';
 
 export interface SavingsGoal {
@@ -38,19 +38,22 @@ export interface AutoSaveRule {
 }
 
 export const useSavings = () => {
+  const { user } = useAuth();
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [rules, setRules] = useState<AutoSaveRule[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!auth.currentUser) {
-      setGoals([]);
-      setRules([]);
-      setLoading(false);
+    if (!user) {
+      setTimeout(() => {
+        setGoals([]);
+        setRules([]);
+        setLoading(false);
+      }, 0);
       return;
     }
 
-    const uid = auth.currentUser.uid;
+    const uid = user.uid;
 
     const goalsQuery = query(collection(db, 'savingsGoals'), where('uid', '==', uid));
     const rulesQuery = query(collection(db, 'autoSaveRules'), where('uid', '==', uid));
@@ -68,23 +71,23 @@ export const useSavings = () => {
       unsubGoals();
       unsubRules();
     };
-  }, [auth.currentUser]);
+  }, [user]);
 
-  const addGoal = async (goal: Omit<SavingsGoal, 'id' | 'uid' | 'createdAt'>) => {
-    if (!auth.currentUser) return;
+  const addGoal = useCallback(async (goal: Omit<SavingsGoal, 'id' | 'uid' | 'createdAt'>) => {
+    if (!user) return;
     try {
       await addDoc(collection(db, 'savingsGoals'), {
         ...goal,
-        uid: auth.currentUser.uid,
+        uid: user.uid,
         createdAt: serverTimestamp()
       });
       logger.info(`Added savings goal: ${goal.name}`);
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'savingsGoals');
     }
-  };
+  }, [user]);
 
-  const updateGoalProgress = async (goalId: string, amount: number) => {
+  const updateGoalProgress = useCallback(async (goalId: string, amount: number) => {
     try {
       await updateDoc(doc(db, 'savingsGoals', goalId), {
         currentAmount: increment(amount)
@@ -92,43 +95,43 @@ export const useSavings = () => {
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `savingsGoals/${goalId}`);
     }
-  };
+  }, []);
 
-  const addRule = async (rule: Omit<AutoSaveRule, 'id' | 'uid'>) => {
-    if (!auth.currentUser) return;
+  const addRule = useCallback(async (rule: Omit<AutoSaveRule, 'id' | 'uid'>) => {
+    if (!user) return;
     try {
       await addDoc(collection(db, 'autoSaveRules'), {
         ...rule,
-        uid: auth.currentUser.uid
+        uid: user.uid
       });
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'autoSaveRules');
     }
-  };
+  }, [user]);
 
-  const toggleRule = async (ruleId: string, active: boolean) => {
+  const toggleRule = useCallback(async (ruleId: string, active: boolean) => {
     try {
       await updateDoc(doc(db, 'autoSaveRules', ruleId), { active });
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `autoSaveRules/${ruleId}`);
     }
-  };
+  }, []);
 
-  const updateRule = async (ruleId: string, rule: Partial<AutoSaveRule>) => {
+  const updateRule = useCallback(async (ruleId: string, rule: Partial<AutoSaveRule>) => {
     try {
       await updateDoc(doc(db, 'autoSaveRules', ruleId), rule);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `autoSaveRules/${ruleId}`);
     }
-  };
+  }, []);
 
-  const deleteRule = async (ruleId: string) => {
+  const deleteRule = useCallback(async (ruleId: string) => {
     try {
       await deleteDoc(doc(db, 'autoSaveRules', ruleId));
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `autoSaveRules/${ruleId}`);
     }
-  };
+  }, []);
 
   return { goals, rules, loading, addGoal, updateGoalProgress, toggleRule, addRule, updateRule, deleteRule };
 };

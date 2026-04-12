@@ -1,7 +1,7 @@
 import { logger } from './logger';
 
 class NotificationService {
-  private hasPermission = false;
+  private hasPermission = typeof window !== 'undefined' && 'Notification' in window && (Notification as any).permission === 'granted';
 
   public async requestPermission(): Promise<boolean> {
     if (!('Notification' in window)) {

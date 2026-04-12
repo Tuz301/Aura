@@ -32,7 +32,7 @@ export const ActivityScreen = ({ onBack, transactions, onAddTransaction, profile
   const groupedTransactions = useMemo(() => {
     const groups: { [key: string]: any[] } = {};
     filteredTransactions.forEach(t => {
-      const date = t.timestamp.toDate();
+      const date = t.timestamp?.toDate ? t.timestamp.toDate() : new Date(t.date || t.timestamp);
       const today = new Date();
       const yesterday = new Date();
       yesterday.setDate(today.getDate() - 1);

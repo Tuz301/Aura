@@ -85,18 +85,19 @@ export const aiService = {
     const executeWithRetry = async (attempt: number = 0): Promise<string> => {
       return await metrics.measure('ai_generate_content', async () => {
         try {
-          // 3. Timeouts
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), finalConfig.timeout);
-
-          // 4. Circuit Breaker
+          // 4. Circuit Breaker with Timeout
           return await breaker.execute(async () => {
-            const response: GenerateContentResponse = await ai.models.generateContent({
+            const apiCall = ai.models.generateContent({
               model: finalConfig.model!,
               contents: prompt,
             });
+
+            const timeoutPromise = new Promise<never>((_, reject) => {
+              setTimeout(() => reject(new Error('AI Service: Request timed out')), finalConfig.timeout);
+            });
+
+            const response: GenerateContentResponse = await Promise.race([apiCall, timeoutPromise]);
             
-            clearTimeout(timeoutId);
             const text = response.text || '';
             
             if (finalConfig.useCache) {

@@ -6,7 +6,6 @@ import {
   ShieldCheck, 
   TrendingUp, 
   ChevronRight, 
-  CheckCircle2,
   Heart,
   Zap,
   Target,
@@ -18,7 +17,6 @@ import { logger } from '../services/logger';
 
 interface OnboardingFlowProps {
   onComplete: (data: any) => void;
-  profile: any;
 }
 
 const steps = [
@@ -59,7 +57,7 @@ const steps = [
   }
 ];
 
-export const OnboardingFlow = ({ onComplete, profile }: OnboardingFlowProps) => {
+export const OnboardingFlow = ({ onComplete }: OnboardingFlowProps) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [goalName, setGoalName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
@@ -234,8 +232,12 @@ export const OnboardingFlow = ({ onComplete, profile }: OnboardingFlowProps) => 
 
         <div className="pt-8">
           <button 
-            onClick={handleNext}
-            className="w-full py-5 bg-aura-sage text-aura-bg rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-aura-sage/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+            onClick={() => {
+              if (step.id === 'goal' && (!goalName || !targetAmount || Number(targetAmount) <= 0)) return;
+              handleNext();
+            }}
+            disabled={step.id === 'goal' && (!goalName || !targetAmount || Number(targetAmount) <= 0)}
+            className="w-full py-5 bg-aura-sage text-aura-bg rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-aura-sage/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50"
           >
             {currentStep === steps.length - 1 ? 'Start Protecting' : 'Continue'}
             <ChevronRight className="w-5 h-5" />

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   collection, 
   query, 
@@ -8,8 +8,9 @@ import {
   addDoc,
   limit
 } from 'firebase/firestore';
-import { db, auth } from '../firebase';
-import { handleFirestoreError, OperationType } from './useAuth';
+import { db } from '../firebase';
+import { useAuth } from './useAuth';
+import { handleFirestoreError, OperationType } from '../utils/firestore';
 
 export interface BiometricLog {
   id: string;
@@ -21,19 +22,22 @@ export interface BiometricLog {
 }
 
 export const useBiometrics = () => {
+  const { user } = useAuth();
   const [logs, setLogs] = useState<BiometricLog[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!auth.currentUser) {
-      setLogs([]);
-      setLoading(false);
+    if (!user) {
+      setTimeout(() => {
+        setLogs([]);
+        setLoading(false);
+      }, 0);
       return;
     }
 
     const q = query(
       collection(db, 'biometrics'),
-      where('uid', '==', auth.currentUser.uid),
+      where('uid', '==', user.uid),
       orderBy('date', 'desc'),
       limit(30)
     );
@@ -50,21 +54,21 @@ export const useBiometrics = () => {
     });
 
     return () => unsubscribe();
-  }, [auth.currentUser]);
+  }, [user]);
 
-  const addLog = async (log: Omit<BiometricLog, 'id' | 'uid'>) => {
-    if (!auth.currentUser) return;
+  const addLog = useCallback(async (log: Omit<BiometricLog, 'id' | 'uid'>) => {
+    if (!user) return;
     
     const path = 'biometrics';
     try {
       await addDoc(collection(db, path), {
         ...log,
-        uid: auth.currentUser.uid
+        uid: user.uid
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, path);
     }
-  };
+  }, [user]);
 
   return { logs, loading, addLog };
 };

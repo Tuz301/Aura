@@ -3,25 +3,23 @@ import {
   ChevronRight, 
   LogOut, 
   Activity, 
-  Moon, 
   Wallet,
-  ShieldCheck,
-  Trash2
+  ShieldCheck
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
-import { doc, updateDoc } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { auth } from '../firebase';
 import { getCurrencySymbol } from '../utils/currency';
 import { CurrencyHelper } from './Savings';
 import { PlaidLink } from './PlaidLink';
 import { externalIntegrations } from '../services/externalIntegrations';
 
-export const ProfileScreen = ({ onBack, profile, onOpenPrivacy, integrationStatus, onRefreshStatus }: { 
+export const ProfileScreen = ({ onBack, profile, onOpenPrivacy, integrationStatus, onRefreshStatus, onUpdateProfile }: { 
   onBack: () => void, 
   profile: any, 
   onOpenPrivacy: () => void,
   integrationStatus: { health: boolean, bank: boolean },
-  onRefreshStatus: () => void
+  onRefreshStatus: () => void,
+  onUpdateProfile: (field: string, value: any) => Promise<void>
 }) => {
   const [isConnectingHealth, setIsConnectingHealth] = useState(false);
 
@@ -130,7 +128,7 @@ export const ProfileScreen = ({ onBack, profile, onOpenPrivacy, integrationStatu
             value={profile?.currency || 'USD'} 
             onChange={async (e) => {
               try {
-                await updateDoc(doc(db, 'users', profile.uid), { currency: e.target.value });
+                await onUpdateProfile('currency', e.target.value);
               } catch (err) {
                 console.error('Update currency error:', err);
               }

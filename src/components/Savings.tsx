@@ -3,8 +3,7 @@ import { motion } from 'motion/react';
 import { 
   Plus, 
   RefreshCw, 
-  ArrowUpRight, 
-  Wallet 
+  ArrowUpRight 
 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { getCurrencySymbol } from '../utils/currency';

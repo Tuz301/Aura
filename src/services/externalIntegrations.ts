@@ -19,6 +19,14 @@ export interface BankAccount {
 class ExternalIntegrationsService {
   private isHealthConnected = false;
   private isBankConnected = false;
+  private accessToken: string | null = null;
+
+  public getStatus() {
+    return {
+      health: this.isHealthConnected,
+      bank: this.isBankConnected
+    };
+  }
 
   // --- Health API (Apple HealthKit / Google Fit) ---
   public async connectHealth(): Promise<boolean> {
@@ -80,6 +88,7 @@ class ExternalIntegrationsService {
       const data = await response.json();
       if (data.success) {
         this.isBankConnected = true;
+        this.accessToken = data.access_token;
         return true;
       }
       return false;
@@ -93,8 +102,30 @@ class ExternalIntegrationsService {
     if (!this.isBankConnected) return [];
 
     return await metrics.measure('fetch_bank_transactions', async () => {
-      // In a real app, this would call /api/transactions
-      // For now, we simulate the fetch from the connected account
+      try {
+        if (this.accessToken) {
+          const response = await fetch('/api/transactions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accessToken: this.accessToken })
+          });
+          const data = await response.json();
+          if (data.transactions) {
+            return data.transactions.map((tx: any) => ({
+              id: tx.transaction_id,
+              merchant: tx.merchant_name || tx.name,
+              amount: tx.amount,
+              category: tx.category?.[0] || 'Other',
+              date: tx.date,
+              status: 'allowed'
+            }));
+          }
+        }
+      } catch (err) {
+        logger.error('Failed to fetch transactions from Plaid API', err);
+      }
+
+      // Fallback to mock data if API fails or no access token
       const merchants = ['Starbucks', 'Amazon', 'Uber', 'Whole Foods', 'Netflix', 'Apple'];
       const categories = ['Food & Drink', 'Shopping', 'Transport', 'Groceries', 'Entertainment', 'Services'];
       
@@ -108,7 +139,7 @@ class ExternalIntegrationsService {
         status: 'allowed'
       }));
       
-      logger.info(`Fetched ${txs.length} new transactions from Plaid`);
+      logger.info(`Fetched ${txs.length} new transactions from Plaid (Mock)`);
       return txs;
     });
   }

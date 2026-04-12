@@ -36,7 +36,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             errorMessage = `Firestore Error: ${parsed.error} during ${parsed.operationType} on ${parsed.path}`;
           }
         }
-      } catch (e) {
+      } catch {
         errorMessage = this.state.error?.message || errorMessage;
       }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, lazy, Suspense, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { logger } from './services/logger';
 import { externalIntegrations } from './services/externalIntegrations';
@@ -49,7 +49,7 @@ export default function App() {
   const { logs, addLog } = useBiometrics();
   const { goals, rules, addGoal, toggleRule, addRule, updateRule, deleteRule } = useSavings();
 
-  const handleSync = async () => {
+  const handleSync = useCallback(async () => {
     if (isSyncing) return;
     setIsSyncing(true);
     
@@ -72,8 +72,17 @@ export default function App() {
       // 2. Fetch Bank Transactions
       const newTxs = await externalIntegrations.fetchTransactions();
       for (const tx of newTxs) {
-        await addTransaction(tx);
-        if (profile?.hrvAvg < 50 && profile?.safeMode) {
+        const isHighStress = (profile?.hrvAvg || 65) < 50;
+        const shouldBlock = isHighStress && profile?.safeMode && ['Shopping', 'Entertainment', 'Food & Drink'].includes(tx.category);
+        
+        const txToSave = {
+          ...tx,
+          status: (shouldBlock ? 'blocked' : 'allowed') as 'blocked' | 'allowed'
+        };
+
+        await addTransaction(txToSave, rules);
+        
+        if (shouldBlock) {
           notificationService.sendNotification(
             'Transaction Blocked',
             `Aura blocked a ${tx.amount} purchase at ${tx.merchant} due to high stress.`,
@@ -90,7 +99,7 @@ export default function App() {
     } finally {
       setIsSyncing(false);
     }
-  };
+  }, [isSyncing, profile?.hrvAvg, profile?.safeMode, rules, addLog, addTransaction, updateProfileField]);
 
   useEffect(() => {
     if (profile && !loading) {
@@ -105,31 +114,36 @@ export default function App() {
         }
       }
     }
-  }, [profile?.lastSync, loading]);
+  }, [profile, loading, handleSync]);
 
-  const handleNavigate = (tab: Tab) => {
+  const handleNavigate = useCallback((tab: Tab) => {
     setActiveTab(tab);
     window.scrollTo(0, 0);
-  };
+  }, []);
 
-  const handleSaveBiometrics = async (data: any) => {
-    await addLog(data);
-    const newHrvAvg = Math.round(((profile?.hrvAvg || 65) + data.hrv) / 2);
-    const newSleepAvg = Math.round(((profile?.sleepAvg || 440) + data.sleepMinutes) / 2);
-    await updateProfileField('hrvAvg', newHrvAvg);
-    await updateProfileField('sleepAvg', newSleepAvg);
-    setShowLogBiometrics(false);
-  };
-
-  const handleSaveTransaction = async (data: any) => {
-    await addTransaction(data);
-    if (data.status === 'earned') {
-      await updateProfileField('savedTotal', (profile?.savedTotal || 0) + data.amount);
+  const handleSaveBiometrics = useCallback(async (data: any) => {
+    try {
+      await addLog(data);
+      const newHrvAvg = Math.round(((profile?.hrvAvg || 65) + data.hrv) / 2);
+      const newSleepAvg = Math.round(((profile?.sleepAvg || 440) + data.sleepMinutes) / 2);
+      await updateProfileField('hrvAvg', newHrvAvg);
+      await updateProfileField('sleepAvg', newSleepAvg);
+      setShowLogBiometrics(false);
+    } catch (err) {
+      logger.error('Failed to save biometrics', err);
     }
-    setShowAddTransaction(false);
-  };
+  }, [profile?.hrvAvg, profile?.sleepAvg, addLog, updateProfileField]);
 
-  const handleOnboardingComplete = async (data: any) => {
+  const handleSaveTransaction = useCallback(async (data: any) => {
+    try {
+      await addTransaction(data, rules);
+      setShowAddTransaction(false);
+    } catch (err) {
+      logger.error('Failed to save transaction', err);
+    }
+  }, [rules, addTransaction]);
+
+  const handleOnboardingComplete = useCallback(async (data: any) => {
     try {
       logger.info('Onboarding complete', data);
       await updateProfileField('onboarded', true);
@@ -140,15 +154,15 @@ export default function App() {
     } catch (err) {
       logger.error('Failed to complete onboarding', err);
     }
-  };
+  }, [addGoal, updateProfileField]);
 
-  const handleDeleteData = async () => {
+  const handleDeleteData = useCallback(async () => {
     try {
       await softDeleteUser();
     } catch (err) {
       logger.error('Failed to delete user data', err);
     }
-  };
+  }, [softDeleteUser]);
 
   if (loading) return <LoadingScreen />;
 
@@ -166,7 +180,7 @@ export default function App() {
     return (
       <ErrorBoundary>
         <Suspense fallback={<LoadingScreen />}>
-          <OnboardingFlow profile={profile} onComplete={handleOnboardingComplete} />
+          <OnboardingFlow onComplete={handleOnboardingComplete} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -210,6 +224,7 @@ export default function App() {
           onOpenPrivacy={() => setShowPrivacyLegal(true)} 
           integrationStatus={externalIntegrations.getStatus()}
           onRefreshStatus={() => setActiveTab('profile')}
+          onUpdateProfile={updateProfileField}
         />
       );
       default: return <Dashboard onNavigate={handleNavigate} profile={profile} transactions={transactions} onLogBiometrics={() => setShowLogBiometrics(true)} isSyncing={isSyncing} onSync={handleSync} onOpenSystemStatus={() => setShowSystemStatus(true)} />;

@@ -2,14 +2,13 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { 
   Zap, 
-  Share2, 
-  Activity 
+  Share2 
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { aiService } from '../services/aiService';
 import { getCurrencySymbol } from '../utils/currency';
 
-export const SpendingPatterns = ({ transactions }: { transactions: any[] }) => {
+export const SpendingPatterns = ({ transactions, logs, profile }: { transactions: any[], logs: any[], profile: any }) => {
   const [analysis, setAnalysis] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -18,15 +17,33 @@ export const SpendingPatterns = ({ transactions }: { transactions: any[] }) => {
       if (transactions.length === 0) return;
       setLoading(true);
       try {
+        // Prepare data for correlation
         const txData = transactions.map(t => ({
           amount: t.amount,
           category: t.category,
-          time: t.timestamp.toDate().toLocaleTimeString(),
-          date: t.timestamp.toDate().toLocaleDateString()
+          time: t.timestamp?.toDate ? t.timestamp.toDate().toLocaleTimeString() : new Date(t.date).toLocaleTimeString(),
+          date: t.timestamp?.toDate ? t.timestamp.toDate().toISOString().split('T')[0] : t.date.split('T')[0]
+        }));
+
+        const logData = logs.map(l => ({
+          hrv: l.hrv,
+          sleep: l.sleepMinutes,
+          stress: l.stressLevel,
+          date: l.date
         }));
         
-        const prompt = `Analyze these transactions and identify common spending categories, times, and typical overspending triggers. Provide a concise summary in 3-4 bullet points.
-        Transactions: ${JSON.stringify(txData.slice(0, 50))}`;
+        const prompt = `You are Aura, a bio-financial co-pilot. Your mission is to protect the user's wealth by analyzing the correlation between their health (HRV, sleep, stress) and their spending behavior.
+        
+        User Profile: ${JSON.stringify({ name: profile?.displayName, goals: profile?.goals, safeMode: profile?.safeMode, currency: profile?.currency })}
+        Transactions (Last 50): ${JSON.stringify(txData.slice(0, 50))}
+        Health Logs (Last 14 days): ${JSON.stringify(logData.slice(0, 14))}
+
+        Task:
+        1. Identify 2-3 specific "Overspending Triggers". Be precise (e.g., "Late-night Food Delivery when sleep is < 6h" or "High Shopping spend following a HIGH stress day").
+        2. For each trigger, provide a "Personalized Action Plan". This must be actionable advice (e.g., "Enable the 'Food Delivery' gate in Shield when your HRV drops below 55ms").
+        3. Suggest a specific "Aura Shield" configuration based on these patterns.
+        4. Use a supportive, professional, and coaching tone.
+        5. Format the output clearly using Markdown with bold headers for each trigger.`;
         
         const result = await aiService.generateContent(prompt);
         setAnalysis(result);
@@ -38,7 +55,7 @@ export const SpendingPatterns = ({ transactions }: { transactions: any[] }) => {
     };
 
     fetchAnalysis();
-  }, [transactions]);
+  }, [transactions, logs, profile]);
 
   return (
     <div className="glass p-6 rounded-3xl space-y-4">
@@ -46,20 +63,20 @@ export const SpendingPatterns = ({ transactions }: { transactions: any[] }) => {
         <div className="w-10 h-10 rounded-xl bg-aura-rose/20 flex items-center justify-center">
           <Zap className="w-5 h-5 text-aura-rose" />
         </div>
-        <h3 className="text-lg font-medium">Spending Patterns</h3>
+        <h3 className="text-lg font-medium">Personalized Insights</h3>
       </div>
       
       {loading ? (
         <div className="flex items-center gap-3 text-aura-inactive text-sm">
           <div className="w-4 h-4 border-2 border-aura-rose border-t-transparent rounded-full animate-spin" />
-          Analyzing your history...
+          Correlating your bio-financial data...
         </div>
       ) : analysis ? (
         <div className="text-xs text-aura-inactive leading-relaxed space-y-2">
           <Markdown>{analysis}</Markdown>
         </div>
       ) : (
-        <p className="text-xs text-aura-inactive">No patterns identified yet. Keep logging transactions!</p>
+        <p className="text-xs text-aura-inactive">No patterns identified yet. Keep logging transactions and biometrics!</p>
       )}
     </div>
   );
@@ -78,7 +95,7 @@ export const Insights = ({ profile, transactions, logs }: { profile: any, transa
       const dateStr = date.toISOString().split('T')[0];
       
       const dayTxs = transactions.filter(t => {
-        const d = t.timestamp.toDate();
+        const d = t.timestamp?.toDate ? t.timestamp.toDate() : new Date(t.date || t.timestamp);
         return d.toISOString().split('T')[0] === dateStr;
       });
       const dayLog = logs.find(l => l.date === dateStr);
@@ -164,7 +181,7 @@ export const Insights = ({ profile, transactions, logs }: { profile: any, transa
         </div>
       </div>
 
-      <SpendingPatterns transactions={transactions} />
+      <SpendingPatterns transactions={transactions} logs={logs} profile={profile} />
 
       <div className="glass p-6 rounded-3xl space-y-4">
         <h3 className="text-lg font-medium">Stress Triggers</h3>

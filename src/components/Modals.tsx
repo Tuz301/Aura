@@ -62,8 +62,12 @@ export const LogBiometricsModal = ({ onClose, onSave }: { onClose: () => void, o
         </div>
 
         <button 
-          onClick={() => onSave({ hrv, sleepMinutes: sleep, stressLevel: stress, date: new Date().toISOString().split('T')[0] })}
-          className="w-full py-4 bg-aura-sage text-aura-bg rounded-2xl font-bold"
+          onClick={() => {
+            if (hrv <= 0 || sleep <= 0) return;
+            onSave({ hrv, sleepMinutes: sleep, stressLevel: stress, date: new Date().toISOString().split('T')[0] });
+          }}
+          disabled={hrv <= 0 || sleep <= 0}
+          className="w-full py-4 bg-aura-sage text-aura-bg rounded-2xl font-bold disabled:opacity-50"
         >
           Save Log
         </button>
@@ -133,8 +137,12 @@ export const AddGoalModal = ({ onClose, onSave, profile }: { onClose: () => void
         </div>
 
         <button 
-          onClick={() => onSave({ name, targetAmount: Number(targetAmount), category, deadline, currentAmount: 0 })}
-          className="w-full py-4 bg-aura-sage text-aura-bg rounded-2xl font-bold"
+          onClick={() => {
+            if (!name || !targetAmount || Number(targetAmount) <= 0) return;
+            onSave({ name, targetAmount: Number(targetAmount), category, deadline, currentAmount: 0 });
+          }}
+          disabled={!name || !targetAmount || Number(targetAmount) <= 0}
+          className="w-full py-4 bg-aura-sage text-aura-bg rounded-2xl font-bold disabled:opacity-50"
         >
           Create Goal
         </button>
@@ -205,8 +213,12 @@ export const AddTransactionModal = ({ onClose, onSave }: { onClose: () => void, 
         </div>
 
         <button 
-          onClick={() => onSave({ merchant, amount: Number(amount), category, status })}
-          className="w-full py-4 bg-aura-sage text-aura-bg rounded-2xl font-bold"
+          onClick={() => {
+            if (!merchant || !amount || Number(amount) <= 0) return;
+            onSave({ merchant, amount: Number(amount), category, status });
+          }}
+          disabled={!merchant || !amount || Number(amount) <= 0}
+          className="w-full py-4 bg-aura-sage text-aura-bg rounded-2xl font-bold disabled:opacity-50"
         >
           Add Transaction
         </button>
@@ -321,14 +333,18 @@ export const AddRuleModal = ({ onClose, onSave, onDelete, editingRule, goals, pr
             </button>
           )}
           <button 
-            onClick={() => onSave({ 
-              type, 
-              amount: type === 'recurring' ? Number(amount) : undefined, 
-              frequency: type === 'recurring' ? frequency : 'per_transaction',
-              targetGoalId,
-              active: editingRule ? editingRule.active : true
-            })}
-            className="flex-[2] py-4 bg-aura-sage text-aura-bg rounded-2xl font-bold shadow-lg shadow-aura-sage/20"
+            onClick={() => {
+              if (type === 'recurring' && (!amount || Number(amount) <= 0)) return;
+              onSave({ 
+                type, 
+                amount: type === 'recurring' ? Number(amount) : undefined, 
+                frequency: type === 'recurring' ? frequency : 'per_transaction',
+                targetGoalId,
+                active: editingRule ? editingRule.active : true
+              });
+            }}
+            disabled={type === 'recurring' && (!amount || Number(amount) <= 0)}
+            className="flex-[2] py-4 bg-aura-sage text-aura-bg rounded-2xl font-bold shadow-lg shadow-aura-sage/20 disabled:opacity-50"
           >
             {editingRule ? 'Save Changes' : 'Create Rule'}
           </button>

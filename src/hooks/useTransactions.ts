@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   collection, 
   query, 
@@ -11,8 +11,9 @@ import {
   Timestamp,
   increment
 } from 'firebase/firestore';
-import { db, auth } from '../firebase';
-import { handleFirestoreError, OperationType } from './useAuth';
+import { db } from '../firebase';
+import { useAuth } from './useAuth';
+import { handleFirestoreError, OperationType } from '../utils/firestore';
 import { metrics } from '../services/metricsService';
 import { z } from 'zod';
 
@@ -35,19 +36,22 @@ export interface Transaction {
 }
 
 export const useTransactions = () => {
+  const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!auth.currentUser) {
-      setTransactions([]);
-      setLoading(false);
+    if (!user) {
+      setTimeout(() => {
+        setTransactions([]);
+        setLoading(false);
+      }, 0);
       return;
     }
 
     const q = query(
       collection(db, 'transactions'),
-      where('uid', '==', auth.currentUser.uid),
+      where('uid', '==', user.uid),
       orderBy('timestamp', 'desc')
     );
 
@@ -63,24 +67,22 @@ export const useTransactions = () => {
     });
 
     return () => unsubscribe();
-  }, [auth.currentUser]);
+  }, [user]);
 
-  const addTransaction = async (txInput: Omit<Transaction, 'id' | 'uid' | 'timestamp'>) => {
-    if (!auth.currentUser) return;
+  const addTransaction = useCallback(async (txInput: Omit<Transaction, 'id' | 'uid' | 'timestamp'>, activeRules?: any[]) => {
+    if (!user) return;
     
     // 1. Input Validation
     const validatedTx = TransactionSchema.parse(txInput);
     
     const path = 'transactions';
-    const userId = auth.currentUser.uid;
+    const userId = user.uid;
 
     // 2. Idempotency: Generate a deterministic ID based on merchant, amount, and current minute
-    // In a real app, this would prevent accidental double-clicks from creating duplicates
     const minute = Math.floor(Date.now() / 60000);
     const txId = `${userId}_${validatedTx.merchant}_${validatedTx.amount}_${minute}`.replace(/\s+/g, '_');
 
-    // 3. Transactions: Atomic multi-step write (updating userStats)
-    // 4. Observability: Measuring duration
+    // 3. Transactions: Atomic multi-step write
     await metrics.measure('add_transaction', async () => {
       try {
         await runTransaction(db, async (transaction) => {
@@ -90,7 +92,7 @@ export const useTransactions = () => {
           const statsDoc = await transaction.get(statsRef);
           const currentStats = statsDoc.exists() ? statsDoc.data() : { totalSpent: 0, txCount: 0 };
 
-          // Check if transaction already exists (Idempotency)
+          // Check if transaction already exists
           const existingTx = await transaction.get(txRef);
           if (existingTx.exists()) {
             console.warn('Transaction already exists, skipping duplicate add.');
@@ -109,13 +111,23 @@ export const useTransactions = () => {
             lastUpdated: serverTimestamp()
           }, { merge: true });
 
-          // 5. Round-up logic: If status is 'allowed', calculate round-up and save it
-          if (validatedTx.status === 'allowed') {
+          // 5. Update user profile's savedTotal if it's an 'earned' transaction
+          if (validatedTx.status === 'earned') {
+            const userRef = doc(db, 'users', userId);
+            transaction.update(userRef, {
+              savedTotal: increment(validatedTx.amount),
+              updatedAt: serverTimestamp()
+            });
+          }
+
+          // 6. Round-up logic: Check if user has an active roundup rule
+          const hasRoundupRule = activeRules?.some(r => r.type === 'roundup' && r.active);
+          
+          if (validatedTx.status === 'allowed' && hasRoundupRule) {
             const rounded = Math.ceil(validatedTx.amount);
             const roundUpAmount = rounded - validatedTx.amount;
             
             if (roundUpAmount > 0) {
-              // We could add a separate transaction for the round-up
               const roundUpId = `${txId}_roundup`;
               transaction.set(doc(db, 'transactions', roundUpId), {
                 uid: userId,
@@ -126,7 +138,6 @@ export const useTransactions = () => {
                 timestamp: serverTimestamp()
               });
               
-              // Also update user profile's savedTotal
               const userRef = doc(db, 'users', userId);
               transaction.update(userRef, {
                 savedTotal: increment(roundUpAmount)
@@ -138,7 +149,7 @@ export const useTransactions = () => {
         handleFirestoreError(error, OperationType.WRITE, path);
       }
     }, { userId });
-  };
+  }, [user]);
 
   return { transactions, loading, addTransaction };
 };

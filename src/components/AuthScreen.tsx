@@ -9,7 +9,7 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { handleFirestoreError, OperationType } from '../hooks/useAuth';
+import { handleFirestoreError, OperationType } from '../utils/firestore';
 import { Mail, Lock, User, ArrowRight, Chrome } from 'lucide-react';
 
 export const AuthScreen = () => {

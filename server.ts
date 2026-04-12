@@ -1,11 +1,7 @@
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
-import { fileURLToPath } from "url";
 import { Configuration, PlaidApi, PlaidEnvironments, Products, CountryCode } from 'plaid';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 // Plaid configuration
 const plaidConfig = new Configuration({
@@ -56,10 +52,27 @@ async function startServer() {
         public_token: publicToken,
       });
       // In a real app, you'd store access_token and item_id in Firestore securely
-      res.json({ success: true, item_id: response.data.item_id });
+      // For this demo, we'll just return it (NOT SECURE for production, but okay for this sandbox)
+      res.json({ success: true, item_id: response.data.item_id, access_token: response.data.access_token });
     } catch (error: any) {
       console.error('Plaid Exchange Error:', error.response?.data || error.message);
       res.status(500).json({ error: 'Failed to exchange token' });
+    }
+  });
+
+  // Plaid: Fetch Transactions
+  app.post('/api/transactions', async (req, res) => {
+    try {
+      const { accessToken } = req.body;
+      const response = await plaidClient.transactionsGet({
+        access_token: accessToken,
+        start_date: '2023-01-01',
+        end_date: new Date().toISOString().split('T')[0],
+      });
+      res.json({ transactions: response.data.transactions });
+    } catch (error: any) {
+      console.error('Plaid Transactions Error:', error.response?.data || error.message);
+      res.status(500).json({ error: 'Failed to fetch transactions' });
     }
   });
 

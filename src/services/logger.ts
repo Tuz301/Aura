@@ -1,3 +1,5 @@
+import { auth } from '../firebase';
+
 type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 
 interface LogEntry {
@@ -18,7 +20,7 @@ class Logger {
       level,
       message,
       context,
-      userId: (window as any).firebaseAuth?.currentUser?.uid
+      userId: auth?.currentUser?.uid
     };
 
     this.logs.push(entry);
