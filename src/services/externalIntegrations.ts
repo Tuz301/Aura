@@ -143,13 +143,6 @@ class ExternalIntegrationsService {
       return txs;
     });
   }
-
-  public getStatus() {
-    return {
-      health: this.isHealthConnected,
-      bank: this.isBankConnected
-    };
-  }
 }
 
 export const externalIntegrations = new ExternalIntegrationsService();

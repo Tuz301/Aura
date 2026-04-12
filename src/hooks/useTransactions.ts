@@ -121,9 +121,9 @@ export const useTransactions = () => {
           }
 
           // 6. Round-up logic: Check if user has an active roundup rule
-          const hasRoundupRule = activeRules?.some(r => r.type === 'roundup' && r.active);
+          const roundupRule = activeRules?.find(r => r.type === 'roundup' && r.active);
           
-          if (validatedTx.status === 'allowed' && hasRoundupRule) {
+          if (validatedTx.status === 'allowed' && roundupRule) {
             const rounded = Math.ceil(validatedTx.amount);
             const roundUpAmount = rounded - validatedTx.amount;
             
@@ -142,6 +142,14 @@ export const useTransactions = () => {
               transaction.update(userRef, {
                 savedTotal: increment(roundUpAmount)
               });
+
+              // Update the target goal if it exists
+              if (roundupRule.targetGoalId) {
+                const goalRef = doc(db, 'savingsGoals', roundupRule.targetGoalId);
+                transaction.update(goalRef, {
+                  currentAmount: increment(roundUpAmount)
+                });
+              }
             }
           }
         });

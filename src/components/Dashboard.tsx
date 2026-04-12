@@ -310,9 +310,9 @@ export const Dashboard = ({ onNavigate, profile, transactions, onLogBiometrics, 
         <StatCard 
           icon={Brain} 
           label="Stress" 
-          value={profile?.hrvAvg < 50 ? "High" : profile?.hrvAvg < 70 ? "Moderate" : "Low"} 
-          subValue={profile?.hrvAvg < 50 ? "Elevated" : profile?.hrvAvg < 70 ? "Steady" : "Calm state"} 
-          colorClass={profile?.hrvAvg < 50 ? "bg-aura-rose" : profile?.hrvAvg < 70 ? "bg-aura-gold" : "bg-aura-sage"} 
+          value={(profile?.hrvAvg || 65) < 50 ? "High" : (profile?.hrvAvg || 65) < 70 ? "Moderate" : "Low"} 
+          subValue={(profile?.hrvAvg || 65) < 50 ? "Elevated" : (profile?.hrvAvg || 65) < 70 ? "Steady" : "Calm state"} 
+          colorClass={(profile?.hrvAvg || 65) < 50 ? "bg-aura-rose" : (profile?.hrvAvg || 65) < 70 ? "bg-aura-gold" : "bg-aura-sage"} 
         />
       </div>
 

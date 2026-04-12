@@ -18,12 +18,15 @@ export const SpendingPatterns = ({ transactions, logs, profile }: { transactions
       setLoading(true);
       try {
         // Prepare data for correlation
-        const txData = transactions.map(t => ({
-          amount: t.amount,
-          category: t.category,
-          time: t.timestamp?.toDate ? t.timestamp.toDate().toLocaleTimeString() : new Date(t.date).toLocaleTimeString(),
-          date: t.timestamp?.toDate ? t.timestamp.toDate().toISOString().split('T')[0] : t.date.split('T')[0]
-        }));
+        const txData = transactions.map(t => {
+          const date = t.timestamp?.toDate ? t.timestamp.toDate() : new Date(t.date || t.timestamp);
+          return {
+            amount: t.amount,
+            category: t.category,
+            time: date.toLocaleTimeString(),
+            date: date.toISOString().split('T')[0]
+          };
+        });
 
         const logData = logs.map(l => ({
           hrv: l.hrv,
